@@ -1,0 +1,116 @@
+prefix: "<dark_gray>[<gradient:#55FF55:#00AA00>LandClaim</gradient>]</dark_gray>"
+
+# Claiming
+claim-success: "{prefix} <green>Chunk claimed successfully! <gray>(<white>{x}</white>, <white>{z}</white> in <white>{world}</white>)</gray></green>"
+claim-already-claimed: "{prefix} <red>This chunk is already claimed by <white>{owner}</white>.</red>"
+claim-max-reached: "{prefix} <red>You've reached the maximum number of claims (<white>{max}</white>).</red>"
+claim-not-enough-money: "{prefix} <red>You need <white>{price}</white> to claim this chunk. You have <white>{balance}</white>.</red>"
+claim-disabled-world: "{prefix} <red>You cannot claim chunks in this world.</red>"
+claim-economy-error: "{prefix} <red>Economy error — please try again later.</red>"
+claim-price-info: "{prefix} <gray>This claim will cost <white>{price}</white>.</gray>"
+
+# Preview mode
+claim-preview-start: "{prefix} <green>Previewing chunk boundaries. Walk around to see different chunks.</green>"
+claim-preview-instructions: "{prefix} <gray>Use <yellow>/claim select</yellow> to choose this chunk, or <yellow>/claim cancel</yellow> to abort.</gray>"
+claim-preview-updated: ""
+claim-selected: "{prefix} <yellow>Chunk (<white>{x}</white>, <white>{z}</white>) added to selection!</yellow>"
+claim-selected-confirm: "{prefix} <gray>This will cost <white>{price}</white>. Use <yellow>/claim confirm</yellow> to purchase or <yellow>/claim cancel</yellow> to abort.</gray>"
+claim-selection-summary: "  <gray>This chunk: <white>{price}</white> | Total: <white>{total}</white> (<white>{count}</white>/<white>{max}</white> chunks)</gray>"
+claim-selection-instructions: "  <gray>Use <yellow>/claim select</yellow> for more, <yellow>/claim confirm</yellow> to buy, <yellow>/claim cancel</yellow> to abort, <yellow>/claim remove</yellow> to undo last.</gray>"
+claim-confirmed: "{prefix} <green>Chunk claimed successfully! <gray>(<white>{x}</white>, <white>{z}</white> in <white>{world}</white>)</gray></green>"
+claim-confirmed-multi: "{prefix} <green>Purchased <white>{count}</white> chunks for <white>{total}</white>!</green>"
+claim-cancelled: "{prefix} <gray>Claim selection cancelled.</gray>"
+claim-preview-timeout: "{prefix} <gray>Claim preview timed out.</gray>"
+claim-preview-too-far: "{prefix} <gray>Moved too far from selection — cancelled.</gray>"
+claim-already-previewing: "{prefix} <yellow>You're already in preview mode. Use <yellow>/claim cancel</yellow> first.</yellow>"
+claim-not-previewing: "{prefix} <red>You're not in preview mode. Use <yellow>/claim</yellow> first.</red>"
+claim-not-selected: "{prefix} <red>No chunks selected. Use <yellow>/claim select</yellow> while in preview mode.</red>"
+claim-already-selected: "{prefix} <red>This chunk is already in your selection.</red>"
+claim-max-selection: "{prefix} <red>Maximum <white>{max}</white> chunks per selection reached.</red>"
+claim-selection-removed: "{prefix} <gray>Removed chunk (<white>{x}</white>, <white>{z}</white>) from selection.</gray>"
+claim-nothing-to-remove: "{prefix} <red>No chunks selected to remove.</red>"
+
+# Unclaiming
+unclaim-success: "{prefix} <green>Chunk unclaimed. {refund}</green>"
+unclaim-refund: "<gray>Refunded <white>{amount}</white>.</gray>"
+unclaim-no-refund: ""
+unclaim-not-owner: "{prefix} <red>You don't own this chunk.</red>"
+unclaim-not-claimed: "{prefix} <red>This chunk is not claimed.</red>"
+
+# Trust
+trust-added: "{prefix} <green><white>{player}</white> is now trusted in this chunk.</green>"
+trust-removed: "{prefix} <green><white>{player}</white> is no longer trusted in this chunk.</green>"
+trustall-added: "{prefix} <green><white>{player}</white> is now trusted in all your chunks.</green>"
+trustall-removed: "{prefix} <green><white>{player}</white> is no longer globally trusted.</green>"
+trust-already-trusted: "{prefix} <yellow><white>{player}</white> is already trusted here.</yellow>"
+trust-not-trusted: "{prefix} <yellow><white>{player}</white> is not trusted here.</yellow>"
+trust-not-in-own-claim: "{prefix} <red>You must be standing in your own claim to do this.</red>"
+trust-list-header: "{prefix} <gray>Trusted players in this chunk:</gray>"
+trust-list-entry: " <white>- {player}</white>"
+trust-list-global: " <green>★ {player}</green> <gray>(global trust)</gray>"
+trust-list-empty: "{prefix} <gray>No players trusted in this chunk.</gray>"
+
+# Info
+claim-info-header: "{prefix} <gray>--- Chunk Info ---</gray>"
+claim-info-owner: " <gray>Owner: <white>{owner}</white></gray>"
+claim-info-coords: " <gray>Chunk: <white>{x}</white>, <white>{z}</white> <gray>in <white>{world}</white></gray>"
+claim-info-trusted: " <gray>Trusted: <white>{count}</white> players</gray>"
+claim-info-unclaimed: "{prefix} <gray>This chunk is not claimed.</gray>"
+claim-info-reserved: " <yellow>Reserved by: <white>{owner}</white> <gray>(Expires in <white>{time}</white>)</gray></yellow>"
+
+claims-list-header: "{prefix} <gray>Your claims (<white>{count}</white>/<white>{max}</white>):</gray>"
+claims-list-entry: " <gray>• <white>{world}</white> (<white>{x}</white>, <white>{z}</white>)</gray>"
+claims-list-empty: "{prefix} <gray>You have no claims.</gray>"
+
+# Protection messages (shown to non-trusted players)
+protection-build: "{prefix} <red>You cannot build in <white>{owner}</white>'s claim.</red>"
+protection-break: "{prefix} <red>You cannot break blocks in <white>{owner}</white>'s claim.</red>"
+protection-interact: "{prefix} <red>You cannot interact in <white>{owner}</white>'s claim.</red>"
+protection-container: "{prefix} <red>You cannot open containers in <white>{owner}</white>'s claim.</red>"
+protection-pvp: "{prefix} <red>PvP is disabled in claimed chunks.</red>"
+protection-underground-free: "{prefix} <gray>Below Y {min_y} is open for everyone — mine freely!</gray>"
+
+# Particles
+particles-on: "{prefix} <green>Claim border particles enabled.</green>"
+particles-off: "{prefix} <yellow>Claim border particles disabled.</yellow>"
+
+# Entering/leaving claims
+enter-claim: "<gray>Entering <white>{owner}</white>'s claim.</gray>"
+leave-claim: "<gray>Leaving claimed area.</gray>"
+enter-own-claim: "<gray>Entering your claim.</gray>"
+
+# Admin
+admin-unclaim-success: "{prefix} <green>Force-unclaimed chunk (<white>{x}</white>, <white>{z}</white>) owned by <white>{owner}</white>.</green>"
+admin-bypass-on: "{prefix} <yellow>Admin bypass enabled — you can build anywhere.</yellow>"
+admin-bypass-off: "{prefix} <green>Admin bypass disabled.</green>"
+admin-reload-success: "{prefix} <green>Configuration reloaded.</green>"
+
+# General
+no-permission: "{prefix} <red>You don't have permission to do that.</red>"
+player-not-found: "{prefix} <red>Player not found.</red>"
+player-only: "{prefix} <red>This command can only be used by players.</red>"
+economy-unavailable: "{prefix} <red>No economy provider available. Claims are free!</red>"
+
+# Reservations
+reserve-success: "{prefix} <green>Chunk (<white>{x}</white>, <white>{z}</white>) reserved for <white>{price}</white>! Expires in <white>{expires}</white>.</green>"
+reserve-already-claimed: "{prefix} <red>This chunk is already claimed — you can't reserve it.</red>"
+reserve-already-reserved-self: "{prefix} <yellow>You've already reserved this chunk.</yellow>"
+claim-reserved-by-other: "{prefix} <red>This chunk is reserved by <white>{player}</white>.</red>"
+reserve-max-reached: "{prefix} <red>You've reached the maximum number of reservations (<white>{max}</white>).</red>"
+reserve-disabled: "{prefix} <red>Chunk reservations are disabled on this server.</red>"
+unreserve-success: "{prefix} <green>Reservation on (<white>{x}</white>, <white>{z}</white>) cancelled. Refunded: <white>{refund}</white>.</green>"
+unreserve-not-reserved: "{prefix} <red>You don't have a reservation on this chunk.</red>"
+reservations-list-header: "{prefix} <gray>Your reservations (<white>{count}</white>/<white>{max}</white>):</gray>"
+reservations-list-entry: " <gray>• <white>{world}</white> (<white>{x}</white>, <white>{z}</white>) — <white>{remaining}</white> remaining</gray>"
+reservations-list-empty: "{prefix} <gray>You have no active reservations.</gray>"
+reservation-expired-notification: "{prefix} <yellow>⚠ You have <white>{count}</white> reservation(s) that expired while you were offline.</yellow>"
+reservation-expired-online: "{prefix} <red>⚠ Your reservation at (<white>{x}</white>, <white>{z}</white>) in <white>{world}</white> has expired!</red>"
+claim-reserved-discount: "{prefix} <gray>Reservation discount applied! Paid <white>{price}</white> instead of <white>{full_price}</white>.</gray>"
+
+# Preview — reservation hints
+preview-reserved-self: "{prefix} <green>This is your reserved chunk! Select and confirm to claim it.</green>"
+preview-reserved-other: "{prefix} <red>This chunk is reserved by <white>{player}</white>. You cannot claim it.</red>"
+
+# Discounts
+claim-discount-applied: "  <green>↓ Discount: <white>-{discount}</white> ({rate} off)</green>"
+

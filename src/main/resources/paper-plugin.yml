@@ -1,0 +1,26 @@
+name: LandClaim
+version: '${version}'
+main: pt.henrique.landclaim.LandClaim
+api-version: "1.21"
+description: Chunk-based land protection with economy integration.
+author: Henrique
+
+dependencies:
+  server:
+    PlayerSettings:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    MultiBank:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Vault:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
+

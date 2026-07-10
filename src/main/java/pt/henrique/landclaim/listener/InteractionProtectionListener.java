@@ -1,0 +1,390 @@
+package pt.henrique.landclaim.listener;
+
+import pt.henrique.landclaim.LandClaim;
+import pt.henrique.landclaim.config.ConfigManager;
+import pt.henrique.landclaim.config.LangManager;
+import pt.henrique.landclaim.manager.ClaimManager;
+import pt.henrique.landclaim.model.ClaimedChunk;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+
+import org.bukkit.Location;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Handles interaction-level protection in claimed chunks:
+ * containers, doors, redstone, entity interactions, PvP, paintings/item frames.
+ */
+public class InteractionProtectionListener implements Listener {
+
+    private final ClaimManager claimManager;
+    private final ConfigManager config;
+    private final LangManager lang;
+
+    private final Map<UUID, Long> messageCooldowns = new ConcurrentHashMap<>();
+    private static final long COOLDOWN_MS = 2000;
+
+    /** Materials considered containers. */
+    private static final Set<Material> CONTAINERS = Set.of(
+            Material.CHEST, Material.TRAPPED_CHEST, Material.BARREL,
+            Material.FURNACE, Material.BLAST_FURNACE, Material.SMOKER,
+            Material.HOPPER, Material.DROPPER, Material.DISPENSER,
+            Material.BREWING_STAND, Material.BEACON,
+            Material.DECORATED_POT, Material.CRAFTER, Material.CHISELED_BOOKSHELF
+    );
+
+    public InteractionProtectionListener(LandClaim plugin) {
+        this.claimManager = plugin.getClaimManager();
+        this.config = plugin.getConfigManager();
+        this.lang = plugin.getLangManager();
+    }
+
+    // =========================================================================
+    // Player Interact (blocks)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+
+        Block block = event.getClickedBlock();
+        if (block == null) return;
+        if (block.getY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        Player player = event.getPlayer();
+        String world = block.getWorld().getName();
+        int cx = block.getX() >> 4, cz = block.getZ() >> 4;
+
+        Material type = block.getType();
+
+        // Containers
+        if (isContainer(type) || block.getState() instanceof InventoryHolder) {
+            if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+                event.setCancelled(true);
+                sendProtectionMessage(player, "protection-container", world, cx, cz);
+                return;
+            }
+        }
+
+        // Shulker boxes (all colors)
+        if (type.name().contains("SHULKER_BOX")) {
+            if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+                event.setCancelled(true);
+                sendProtectionMessage(player, "protection-container", world, cx, cz);
+                return;
+            }
+        }
+
+        // Doors, trapdoors, fence gates
+        if (isDoor(type)) {
+            if (!config.isAllowDoorInteraction()) {
+                if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+                    event.setCancelled(true);
+                    sendProtectionMessage(player, "protection-interact", world, cx, cz);
+                    return;
+                }
+            }
+        }
+
+        // Buttons, levers
+        if (isRedstone(type)) {
+            if (!config.isAllowRedstoneInteraction()) {
+                if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+                    event.setCancelled(true);
+                    sendProtectionMessage(player, "protection-interact", world, cx, cz);
+                    return;
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Hopper / hopper-minecart theft — items moving OUT of a claimed container
+    // into a container that isn't owned by the same claim owner. Covers the
+    // classic "place a hopper under/next to someone's chest and drain it" (and
+    // hopper-minecart) bypass, which no interaction check can catch because no
+    // player right-clicks. Fires very often, so it fast-exits before any work.
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryMoveItem(InventoryMoveItemEvent event) {
+        // Only care about transfers leaving a protected source. If the source
+        // container sits in a claim and the destination is not the same owner's,
+        // this is a drain — cancel it.
+        Location src = holderLocation(event.getSource());
+        if (src == null || src.getBlockY() < config.getProtectionMinY()) return;
+
+        ClaimedChunk srcClaim = claimManager.getClaim(
+                src.getWorld().getName(), src.getBlockX() >> 4, src.getBlockZ() >> 4);
+        if (srcClaim == null) return; // source not protected — nothing to steal
+
+        Location dst = holderLocation(event.getDestination());
+        if (dst != null) {
+            ClaimedChunk dstClaim = claimManager.getClaim(
+                    dst.getWorld().getName(), dst.getBlockX() >> 4, dst.getBlockZ() >> 4);
+            // Same-owner transfer (owner's own hopper line inside their claim) is fine.
+            if (dstClaim != null && dstClaim.getOwner().equals(srcClaim.getOwner())) return;
+        }
+
+        // Destination is unclaimed or owned by someone else → drain out of the claim.
+        event.setCancelled(true);
+    }
+
+    /**
+     * Resolves the world location of an inventory's holder (block container or a
+     * vehicle such as a hopper-minecart). Returns null if it has no location.
+     */
+    private Location holderLocation(Inventory inventory) {
+        InventoryHolder holder = inventory.getHolder();
+        if (holder instanceof org.bukkit.block.BlockState state) {
+            return state.getLocation();
+        }
+        if (holder instanceof org.bukkit.entity.Entity entity) {
+            return entity.getLocation();
+        }
+        Location loc = inventory.getLocation();
+        return loc;
+    }
+
+    // =========================================================================
+    // Farmland trample (crop protection)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFarmlandTrample(PlayerInteractEvent event) {
+        if (event.getAction() != org.bukkit.event.block.Action.PHYSICAL) return;
+
+        Block block = event.getClickedBlock();
+        if (block == null) return;
+
+        Material type = block.getType();
+
+        // Farmland/turtle-egg trampling is always grief. Pressure plates and tripwire
+        // are redstone triggers fired via PHYSICAL (never RIGHT_CLICK), so honour the
+        // same allow-redstone-interaction toggle the config comment promises for them.
+        boolean trample = (type == Material.FARMLAND || type == Material.TURTLE_EGG);
+        boolean redstonePhysical = !config.isAllowRedstoneInteraction()
+                && (Tag.PRESSURE_PLATES.isTagged(type) || type == Material.TRIPWIRE);
+        if (!trample && !redstonePhysical) return;
+
+        if (block.getY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        Player player = event.getPlayer();
+        String world = block.getWorld().getName();
+        int cx = block.getX() >> 4, cz = block.getZ() >> 4;
+
+        if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+            event.setCancelled(true);
+        }
+    }
+
+    // =========================================================================
+    // Entity Interaction (armor stands, item frames)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
+        Entity entity = event.getRightClicked();
+        if (!(entity instanceof ArmorStand) && !(entity instanceof ItemFrame)) return;
+
+        if (entity.getLocation().getBlockY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        Player player = event.getPlayer();
+        String world = entity.getWorld().getName();
+        int cx = entity.getLocation().getBlockX() >> 4;
+        int cz = entity.getLocation().getBlockZ() >> 4;
+
+        if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+            event.setCancelled(true);
+            sendProtectionMessage(player, "protection-interact", world, cx, cz);
+        }
+    }
+
+    // =========================================================================
+    // PvP in claims
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (!config.isBlockPvpInClaims()) return;
+
+        // Resolve attacker — could be direct hit or projectile
+        Player attacker = resolveAttacker(event.getDamager());
+        if (attacker == null) return;
+
+        // Victim must be a player
+        if (!(event.getEntity() instanceof Player victim)) return;
+
+        // Check if either player is in a claimed chunk
+        String attackerWorld = attacker.getWorld().getName();
+        int aCx = attacker.getLocation().getBlockX() >> 4;
+        int aCz = attacker.getLocation().getBlockZ() >> 4;
+
+        String victimWorld = victim.getWorld().getName();
+        int vCx = victim.getLocation().getBlockX() >> 4;
+        int vCz = victim.getLocation().getBlockZ() >> 4;
+
+        boolean attackerInClaim = claimManager.getClaim(attackerWorld, aCx, aCz) != null;
+        boolean victimInClaim = claimManager.getClaim(victimWorld, vCx, vCz) != null;
+
+        if (attackerInClaim || victimInClaim) {
+            event.setCancelled(true);
+            sendCooldownActionBar(attacker, lang.getMessage(attacker, "protection-pvp"));
+        }
+    }
+
+    // =========================================================================
+    // Entity grief / theft protection (armor stands, item frames, vehicles)
+    // Covers destruction that is NOT a "hanging break" — e.g. punching an armor
+    // stand to drop its gear, shooting an item frame to pop out its item, or
+    // breaking a (chest) minecart/boat to steal its contents. Independent of the
+    // PvP toggle.
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityGriefProtect(EntityDamageByEntityEvent event) {
+        Entity victim = event.getEntity();
+        if (victim instanceof Player) return; // player victims are handled by the PvP logic above
+        if (!isProtectedProperty(victim)) return;
+
+        if (victim.getLocation().getBlockY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        String world = victim.getWorld().getName();
+        int cx = victim.getLocation().getBlockX() >> 4;
+        int cz = victim.getLocation().getBlockZ() >> 4;
+        boolean inClaim = claimManager.getClaim(world, cx, cz) != null;
+
+        // Explosions (TNT, creeper, end crystal, …) pop item frames / destroy armor
+        // stands and drop their contents with no player as the direct damager. If the
+        // property is in a claim and explosion protection is on, block it outright.
+        if (isExplosive(event.getDamager())) {
+            if (inClaim && config.isBlockExplosions()) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+
+        Player attacker = resolveAttacker(event.getDamager());
+        if (attacker == null) return;
+
+        if (!inClaim) return;
+        if (!claimManager.canBuild(attacker.getUniqueId(), world, cx, cz)) {
+            event.setCancelled(true);
+            sendProtectionMessage(attacker, "protection-break", world, cx, cz);
+        }
+    }
+
+    /**
+     * True if the damager is an explosion source (primed TNT, TNT minecart,
+     * creeper, end crystal, wither/skull, fireball, bed/anchor blast entity, …).
+     */
+    private boolean isExplosive(Entity damager) {
+        return damager instanceof Explosive
+                || damager instanceof Creeper
+                || damager instanceof org.bukkit.entity.minecart.ExplosiveMinecart;
+    }
+
+    /**
+     * Entities that represent player-placed property and must be protected from
+     * destruction/theft inside claims.
+     */
+    private boolean isProtectedProperty(Entity entity) {
+        return entity instanceof ArmorStand
+                || entity instanceof ItemFrame
+                || entity instanceof Painting
+                || entity instanceof Minecart
+                || entity instanceof Boat;
+    }
+
+    // =========================================================================
+    // Hanging entities (paintings, item frames broken by players)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHangingBreak(HangingBreakByEntityEvent event) {
+        Player player = resolveAttacker(event.getRemover());
+        if (player == null) return;
+
+        Entity hanging = event.getEntity();
+        if (hanging.getLocation().getBlockY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        String world = hanging.getWorld().getName();
+        int cx = hanging.getLocation().getBlockX() >> 4;
+        int cz = hanging.getLocation().getBlockZ() >> 4;
+
+        if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+            event.setCancelled(true);
+            sendProtectionMessage(player, "protection-break", world, cx, cz);
+        }
+    }
+
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+
+    private boolean isContainer(Material type) {
+        return CONTAINERS.contains(type);
+    }
+
+    private boolean isDoor(Material type) {
+        return Tag.DOORS.isTagged(type)
+                || Tag.TRAPDOORS.isTagged(type)
+                || Tag.FENCE_GATES.isTagged(type);
+    }
+
+    private boolean isRedstone(Material type) {
+        return Tag.BUTTONS.isTagged(type)
+                || type == Material.LEVER;
+    }
+
+    /**
+     * Resolves the attacking player from a damager entity (handles projectiles).
+     */
+    private Player resolveAttacker(Entity damager) {
+        if (damager instanceof Player p) return p;
+        if (damager instanceof Projectile proj && proj.getShooter() instanceof Player p) return p;
+        return null;
+    }
+
+    private void sendProtectionMessage(Player player, String langKey, String world, int chunkX, int chunkZ) {
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long last = messageCooldowns.get(uuid);
+        if (last != null && (now - last) < COOLDOWN_MS) return;
+        messageCooldowns.put(uuid, now);
+
+        ClaimedChunk claim = claimManager.getClaim(world, chunkX, chunkZ);
+        if (claim == null) return;
+
+        String ownerName = Bukkit.getOfflinePlayer(claim.getOwner()).getName();
+        player.sendActionBar(lang.getMessage(player, langKey, "owner", ownerName));
+    }
+
+    private void sendCooldownActionBar(Player player, Component message) {
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long last = messageCooldowns.get(uuid);
+        if (last != null && (now - last) < COOLDOWN_MS) return;
+        messageCooldowns.put(uuid, now);
+        player.sendActionBar(message);
+    }
+}
+

@@ -1,0 +1,142 @@
+# LandClaim Configuration
+# Default language for messages. Bundled: pt_PT, en_US, fr_FR (drop more .yml files in lang/).
+language: pt_PT
+
+economy:
+  # Provider: AUTO (try MultiBank then Vault), MULTIBANK, VAULT
+  mode: AUTO
+  priority: ["MULTIBANK", "VAULT"]
+
+claims:
+  # Price to claim a chunk (in currency units, e.g. 150000.0 = $150,000)
+  price: 150000.0
+  # Price scaling: FLAT (same price every time) or MULTIPLIER (each claim costs more)
+  price-mode: FLAT
+  # If price-mode is MULTIPLIER, each additional claim costs: price * (1 + (owned_claims * multiplier))
+  # Example: multiplier 0.1, price 150k: 1st=150k, 2nd=165k, 3rd=180k, etc.
+  price-multiplier: 0.1
+  # Refund percentage when unclaiming (0.0 = no refund, 0.5 = 50%, 1.0 = full refund)
+  unclaim-refund: 0.0
+  # Maximum chunks a player can claim (0 = unlimited)
+  max-claims: 5
+  # Maximum chunks selectable in a single /claim session (multi-select)
+  max-selection: 9
+  # Worlds where claiming is disabled
+  disabled-worlds:
+    - "world_the_end"
+  # Minimum Y level where claim protection starts.
+  # ABOVE this Y: only the claim owner and trusted players can build/break.
+  # BELOW this Y: anyone can mine and build freely, even in claimed chunks.
+  # Default -64 protects the FULL column (safest — underground chests/bases stay protected).
+  # ⚠ Raising this (e.g. to 30) opens a "free mining zone": ANY player can then break
+  #   blocks AND open chests/containers below that Y inside any claim. Only raise it if you
+  #   deliberately want shared underground mining and accept that sub-Y storage is exposed.
+  protection-min-y: -64
+
+  preview:
+    # Timeout for preview/selection mode (seconds)
+    timeout-seconds: 60
+    # Auto-cancel if player moves this many chunks from selected chunk
+    max-distance-chunks: 5
+    # Particle update interval (ticks)
+    particle-interval-ticks: 10
+
+  preview-particles:
+    # Colors for different preview states
+    preview-color:
+      r: 0
+      g: 255
+      b: 0
+    selected-color:
+      r: 255
+      g: 255
+      b: 0
+    confirmed-color:
+      r: 0
+      g: 255
+      b: 100
+
+  # ─── Chunk Reservations ───
+  # Reserve a chunk for a small fee before purchasing — blocks others from claiming it
+  reservation:
+    # Enable the reservation system
+    enabled: true
+    # Price to reserve a chunk (much less than claiming)
+    price: 5000.0
+    # Number of days before a reservation expires
+    expiry-days: 7
+    # Max active reservations per player (0 = unlimited)
+    max-reservations: 9
+    # Subtract reservation price from claim price when converting reservation → claim
+    subtract-from-claim-price: true
+    # Refund percentage when unreserving (0.0 = no refund, 0.5 = 50%, 1.0 = full)
+    unreserve-refund: 0.0
+
+  # ─── Discounts ───
+  # Discounts for multi-chunk purchases
+  discounts:
+    # Adjacency discount: applied per-chunk if it's next to an existing claim or another selected chunk
+    adjacency-enabled: true
+    adjacency-rate: 0.10   # 10% off per adjacent chunk
+    # Bulk discount: applied to ALL chunks if selection count >= threshold
+    bulk-enabled: true
+    bulk-threshold: 4      # Minimum chunks to trigger bulk discount
+    bulk-rate: 0.05        # 5% off each chunk
+    # Maximum combined discount rate (adjacency + bulk, capped)
+    max-discount-rate: 0.25  # 25% max discount
+
+protection:
+  # Block explosions in claimed chunks (TNT, creeper, bed, etc.)
+  block-explosions: true
+  # Block fire spread in claimed chunks
+  block-fire-spread: true
+  # Block water/lava flowing from outside a claim into it (grief via edge-placed liquids)
+  block-liquid-flow: true
+  # Block non-trusted players igniting blocks/TNT in a claim (flint & steel, fire charge)
+  block-ignite: true
+  # Block piston push into claimed chunks from outside
+  block-piston-grief: true
+  # Block mob griefing of blocks in claimed chunks (enderman pickup, ravager crop
+  # trample, wither block-break, silverfish, zombies breaking doors, etc.)
+  block-enderman-grief: true
+  # Allow non-trusted players to use doors, trapdoors, fence gates
+  allow-door-interaction: true
+  # Allow non-trusted players to use buttons, levers, pressure plates
+  allow-redstone-interaction: true
+  # Allow mob spawning in claimed chunks
+  allow-mob-spawning: true
+  # Block PvP in claimed chunks (attacker OR victim in a claim = blocked)
+  block-pvp-in-claims: false
+
+particles:
+  # Show chunk border particles when entering someone else's claim
+  enabled: true
+  # Duration in seconds to show border particles
+  duration-seconds: 3
+  # Particle type (DUST, HAPPY_VILLAGER, FLAME, etc.)
+  particle-type: DUST
+  # Color for DUST particles (RGB)
+  dust-color:
+    r: 255
+    g: 50
+    b: 50
+  dust-size: 1.0
+  # Spacing between particles along the border (blocks)
+  spacing: 0.5
+  # Number of Y levels to render (above and below player)
+  y-range: 2
+
+
+factions:
+  # Enable faction integration (requires a factions plugin)
+  enabled: false
+  # Auto-trust faction members in faction-claimed chunks
+  auto-trust-members: true
+
+admin:
+  # Permission for admin commands
+  permission: "landclaim.admin"
+
+# Debug mode
+debug: false
+
