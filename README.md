@@ -144,11 +144,11 @@ The reservation system lets players "lock" chunks before they have enough money 
 
 | Chunk State | Preview Color | Can Select? |
 |---|---|---|
-| Unclaimed, unreserved | 🟢 Green | Yes |
-| Reserved by **you** | 🟢 Green + message | Yes (discount applied) |
-| Reserved by **someone else** | 🔴 Red + message | No |
+| Unclaimed, unreserved | Green | Yes |
+| Reserved by **you** | Green + message | Yes (discount applied) |
+| Reserved by **someone else** | Red + message | No |
 | Already claimed | N/A (blocked at select) | No |
-| Already selected | 🟡 Yellow | Already in selection |
+| Already selected | Yellow | Already in selection |
 
 ---
 
@@ -235,12 +235,12 @@ When a chunk is claimed, the following actions are **blocked** for non-owner, no
 
 | Action | Blocked | Configurable |
 |---|---|---|
-| Block break | ✅ Always | No |
-| Block place | ✅ Always | No |
-| Bucket fill/empty | ✅ Always | No |
-| Container access (chests, barrels, furnaces, hoppers, etc.) | ✅ Always | No |
-| Entity interaction (armor stands, item frames) | ✅ Always | No |
-| Hanging entity break (paintings, item frames) | ✅ Always | No |
+| Block break | Always | No |
+| Block place | Always | No |
+| Bucket fill/empty | Always | No |
+| Container access (chests, barrels, furnaces, hoppers, etc.) | Always | No |
+| Entity interaction (armor stands, item frames) | Always | No |
+| Hanging entity break (paintings, item frames) | Always | No |
 | Door/trapdoor/gate interaction | Configurable | `allow-door-interaction` |
 | Button/lever interaction | Configurable | `allow-redstone-interaction` |
 | Explosions (TNT, creeper, bed) | Configurable | `block-explosions` |
@@ -316,7 +316,7 @@ On startup, all claims are loaded into memory using `ConcurrentHashMap` for O(1)
 
 1. Download `LandClaim-1.0.0.jar` from the `build/libs/` folder (or build from source)
 2. Place the JAR in your server's `plugins/` folder
-3. **(Optional)** Install [MultiBank](https://github.com/) or [Vault](https://github.com/MilkBowl/Vault) for economy support
+3. **(Optional)** Install [MultiBank](https://github.com/henriquescrrrr/carrageis-multibank) or [VaultUnlocked](https://modrinth.com/plugin/vaultunlocked) for economy support
 4. Start/restart the server
 5. Edit `plugins/LandClaim/config.yml` to your liking
 6. Reload with `/claimadmin reload`
