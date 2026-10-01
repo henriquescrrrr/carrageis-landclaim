@@ -14,7 +14,11 @@ import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import io.papermc.paper.event.entity.EntityBreakByEntityEvent;
+import io.papermc.paper.event.entity.EntityBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -197,13 +201,15 @@ public class InteractionProtectionListener implements Listener {
     }
 
     // =========================================================================
-    // Entity Interaction (armor stands, item frames)
+    // Entity Interaction (armor stands, item frames, cushions)
     // =========================================================================
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerInteractEntity(PlayerInteractEntityEvent event) {
         Entity entity = event.getRightClicked();
-        if (!(entity instanceof ArmorStand) && !(entity instanceof ItemFrame)) return;
+        // Sitting on a cushion is a right-click on the cushion entity.
+        if (!(entity instanceof ArmorStand) && !(entity instanceof ItemFrame)
+                && !(entity instanceof Cushion)) return;
 
         if (entity.getLocation().getBlockY() < config.getProtectionMinY()) return; // Underground — free zone
 
@@ -275,7 +281,7 @@ public class InteractionProtectionListener implements Listener {
         // Explosions (TNT, creeper, end crystal, …) pop item frames / destroy armor
         // stands and drop their contents with no player as the direct damager. If the
         // property is in a claim and explosion protection is on, block it outright.
-        if (isExplosive(event.getDamager())) {
+        if (isExplosionDamage(event)) {
             if (inClaim && config.isBlockExplosions()) {
                 event.setCancelled(true);
             }
@@ -293,10 +299,27 @@ public class InteractionProtectionListener implements Listener {
     }
 
     /**
-     * True if the damager is an explosion source (primed TNT, TNT minecart,
-     * creeper, end crystal, wither/skull, fireball, bed/anchor blast entity, …).
+     * True if this damage came from an explosion.
+     * <p>
+     * The damage cause is checked first because explosion sources can no longer be
+     * enumerated by type: 26.2 added the EXPLOSIVE sulfur cube archetype, a mob that
+     * detonates with power 3 on a 120-tick fuse and is neither {@link Explosive} nor
+     * {@link Creeper}, so a type whitelist would let it pop item frames and armour
+     * stands inside a claim that a creeper cannot touch. Blocks are already covered,
+     * because {@code BlockProtectionListener.onEntityExplode} filters
+     * {@code EntityExplodeEvent} without an entity-type test, but entity damage
+     * arrives here instead.
+     * <p>
+     * The type test is kept for the direct (non-explosion) hit of an explosive
+     * projectile, which carries its own damage cause.
      */
-    private boolean isExplosive(Entity damager) {
+    private boolean isExplosionDamage(EntityDamageByEntityEvent event) {
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        if (cause == EntityDamageEvent.DamageCause.ENTITY_EXPLOSION
+                || cause == EntityDamageEvent.DamageCause.BLOCK_EXPLOSION) {
+            return true;
+        }
+        Entity damager = event.getDamager();
         return damager instanceof Explosive
                 || damager instanceof Creeper
                 || damager instanceof org.bukkit.entity.minecart.ExplosiveMinecart;
@@ -311,7 +334,66 @@ public class InteractionProtectionListener implements Listener {
                 || entity instanceof ItemFrame
                 || entity instanceof Painting
                 || entity instanceof Minecart
-                || entity instanceof Boat;
+                || entity instanceof Boat
+                || entity instanceof Cushion;
+    }
+
+    // =========================================================================
+    // Placed entities (armor stands, boats, minecarts, end crystals, cushions)
+    // =========================================================================
+
+    /**
+     * Placing an entity from an item is building. Without this an outsider could fill
+     * a claim with cushions or armor stands, or set an end crystal inside it.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityPlace(EntityPlaceEvent event) {
+        Player player = event.getPlayer();
+        if (player == null) return;
+
+        Location loc = event.getEntity().getLocation();
+        if (loc.getBlockY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        String world = loc.getWorld().getName();
+        int cx = loc.getBlockX() >> 4, cz = loc.getBlockZ() >> 4;
+        if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+            event.setCancelled(true);
+            sendProtectionMessage(player, "protection-build", world, cx, cz);
+        }
+    }
+
+    // =========================================================================
+    // Block-attached entities that are not hanging (cushions, from 26.3)
+    // =========================================================================
+
+    /**
+     * Cushions break on any hit, projectiles included, and Paper reports that through
+     * {@link EntityBreakEvent} rather than the hanging-break events, which only cover
+     * paintings and item frames. {@link EntityBreakByEntityEvent} shares this handler list.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityBreak(EntityBreakEvent event) {
+        Entity entity = event.getEntity();
+        Location loc = entity.getLocation();
+        if (loc.getBlockY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        String world = loc.getWorld().getName();
+        int cx = loc.getBlockX() >> 4, cz = loc.getBlockZ() >> 4;
+        ClaimedChunk claim = claimManager.getClaim(world, cx, cz);
+        if (claim == null) return;
+
+        if (event.getCause() == EntityBreakEvent.RemoveCause.EXPLOSION) {
+            if (config.isBlockExplosions()) event.setCancelled(true);
+            return;
+        }
+
+        if (!(event instanceof EntityBreakByEntityEvent byEntity)) return;
+        Player player = resolveAttacker(byEntity.getRemover());
+        if (player == null) return;
+        if (!claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+            event.setCancelled(true);
+            sendProtectionMessage(player, "protection-break", world, cx, cz);
+        }
     }
 
     // =========================================================================

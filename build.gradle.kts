@@ -1,11 +1,11 @@
 plugins {
     java
     id("xyz.jpenilla.run-paper") version "2.3.1"
-    id("com.gradleup.shadow") version "9.0.0-beta15"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "pt.henrique.landclaim"
-version = "1.0.0"
+version = "2.1.0"
 
 repositories {
     mavenCentral()
@@ -14,13 +14,13 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:26.3.build.140-beta")
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1")
-    compileOnly(files("../multibank/build/libs/MultiBank-1.0.0.jar"))
+    compileOnly(fileTree("../multibank/build/libs") { include("MultiBank-*.jar") })
 }
 
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
 tasks {
@@ -33,7 +33,7 @@ tasks {
     }
 
     runServer {
-        minecraftVersion("1.21.4")
+        minecraftVersion("26.3")
     }
 
     processResources {
@@ -47,7 +47,7 @@ tasks {
 
     withType<JavaCompile> {
         options.encoding = "UTF-8"
-        options.release.set(21)
+        options.release.set(25)
     }
 }
 

@@ -1,7 +1,7 @@
 name: LandClaim
 version: '${version}'
 main: pt.henrique.landclaim.LandClaim
-api-version: "1.21"
+api-version: "26.3"
 description: Chunk-based land protection with economy integration.
 author: Henrique
 
