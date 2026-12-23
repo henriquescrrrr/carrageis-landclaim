@@ -7,8 +7,11 @@ import pt.henrique.landclaim.manager.ClaimManager;
 import pt.henrique.landclaim.model.ClaimedChunk;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -18,6 +21,7 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.util.BoundingBox;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -26,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Handles block-level protection in claimed chunks:
- * break, place, buckets, explosions, fire, pistons, enderman.
+ * break, place, buckets, explosions, fire, pistons, enderman, brittle ice.
  */
 public class BlockProtectionListener implements Listener {
 
@@ -294,8 +298,79 @@ public class BlockProtectionListener implements Listener {
     }
 
     // =========================================================================
+    // Brittle Ice (from 26.4)
+    // =========================================================================
+
+    /**
+     * Brittle ice cracks under whoever walks on it and breaks on the fourth crack, with
+     * no BlockBreakEvent. The first three cracks name the walker and arrive here.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBrittleIceCrack(EntityChangeBlockEvent event) {
+        Block block = event.getBlock();
+        if (block.getType() != Material.BRITTLE_ICE) return;
+        if (block.getY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        Player player = resolveWalker(event.getEntity());
+        if (player == null) return; // mobs are handled by onEntityChangeBlock
+
+        if (!claimManager.canBuild(player.getUniqueId(), block.getWorld().getName(),
+                block.getX() >> 4, block.getZ() >> 4)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * The break itself, and the crack it passes on to the six neighbouring blocks, only
+     * fire a BlockFadeEvent with no entity. The walker is still there when it fires, on
+     * this block or on the one next to it (which may be outside the claim), so the
+     * entities around the block decide. Any living entity cracks it, armour stands
+     * included, while the game rule mobGriefing is on. With nobody near, the ice is
+     * melting from light.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBrittleIceBreak(BlockFadeEvent event) {
+        Block block = event.getBlock();
+        if (block.getType() != Material.BRITTLE_ICE) return;
+        if (block.getY() < config.getProtectionMinY()) return; // Underground — free zone
+
+        String world = block.getWorld().getName();
+        int cx = block.getX() >> 4, cz = block.getZ() >> 4;
+        if (claimManager.getClaim(world, cx, cz) == null) return;
+
+        boolean memberNear = false;
+        boolean creatureNear = false;
+        BoundingBox reach = BoundingBox.of(block).expand(1, 0, 1, 1, 1.5, 1);
+        for (Entity entity : block.getWorld().getNearbyEntities(reach)) {
+            Player player = resolveWalker(entity);
+            if (player == null) {
+                creatureNear |= entity instanceof LivingEntity;
+            } else if (claimManager.canBuild(player.getUniqueId(), world, cx, cz)) {
+                memberNear = true;
+            } else {
+                event.setCancelled(true);
+                return;
+            }
+        }
+        if (creatureNear && !memberNear && config.isBlockEndermanGrief()) {
+            event.setCancelled(true);
+        }
+    }
+
+    // =========================================================================
     // Helpers
     // =========================================================================
+
+    /**
+     * The player whose weight is on the ice: the entity itself, or the rider of a mount.
+     */
+    private Player resolveWalker(Entity entity) {
+        if (entity instanceof Player player) return player;
+        for (Entity passenger : entity.getPassengers()) {
+            if (passenger instanceof Player player) return player;
+        }
+        return null;
+    }
 
     /**
      * Sends a protection action bar message with per-player cooldown to avoid spam.

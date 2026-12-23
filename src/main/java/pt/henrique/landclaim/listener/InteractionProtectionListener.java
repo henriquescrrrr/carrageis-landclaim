@@ -19,12 +19,14 @@ import io.papermc.paper.event.entity.EntityBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.potion.PotionEffectType;
 
 import org.bukkit.Location;
 
@@ -239,7 +241,41 @@ public class InteractionProtectionListener implements Listener {
         // Victim must be a player
         if (!(event.getEntity() instanceof Player victim)) return;
 
-        // Check if either player is in a claimed chunk
+        if (isPvpBlocked(attacker, victim)) {
+            event.setCancelled(true);
+            sendCooldownActionBar(attacker, lang.getMessage(attacker, "protection-pvp"));
+        }
+    }
+
+    /**
+     * Freezing (26.4) is the only brewable effect that kills over time, and its damage has
+     * no attacker, so onEntityDamageByEntity never sees it. The potion is stopped instead,
+     * when a splash, a lingering cloud or a tipped arrow would apply it.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFreezingApplied(EntityPotionEffectEvent event) {
+        if (!config.isBlockPvpInClaims()) return;
+        if (event.getNewEffect() == null || !event.getModifiedType().equals(PotionEffectType.FREEZING)) return;
+        if (!(event.getEntity() instanceof Player victim)) return;
+
+        Player attacker = switch (event.getCause()) {
+            case POTION_SPLASH, ARROW -> event.getSource() instanceof Player p ? p : null;
+            case AREA_EFFECT_CLOUD -> event.getSource() instanceof AreaEffectCloud cloud
+                    && cloud.getSource() instanceof Player p ? p : null;
+            default -> null;
+        };
+        if (attacker == null || attacker.equals(victim)) return;
+
+        if (isPvpBlocked(attacker, victim)) {
+            event.setCancelled(true);
+            sendCooldownActionBar(attacker, lang.getMessage(attacker, "protection-pvp"));
+        }
+    }
+
+    /**
+     * True if either player is in a claimed chunk.
+     */
+    private boolean isPvpBlocked(Player attacker, Player victim) {
         String attackerWorld = attacker.getWorld().getName();
         int aCx = attacker.getLocation().getBlockX() >> 4;
         int aCz = attacker.getLocation().getBlockZ() >> 4;
@@ -251,10 +287,7 @@ public class InteractionProtectionListener implements Listener {
         boolean attackerInClaim = claimManager.getClaim(attackerWorld, aCx, aCz) != null;
         boolean victimInClaim = claimManager.getClaim(victimWorld, vCx, vCz) != null;
 
-        if (attackerInClaim || victimInClaim) {
-            event.setCancelled(true);
-            sendCooldownActionBar(attacker, lang.getMessage(attacker, "protection-pvp"));
-        }
+        return attackerInClaim || victimInClaim;
     }
 
     // =========================================================================
